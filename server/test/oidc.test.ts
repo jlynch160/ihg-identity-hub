@@ -5,7 +5,8 @@ import { SignJWT, exportJWK, generateKeyPair } from 'jose';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Oidc } from '../src/oidc.js';
-import { AMELIA, ROHAN, build, ops } from './helpers.js';
+import { TableSharedState } from '../src/store/shared.js';
+import { AMELIA, FakeTable, ROHAN, build, ops } from './helpers.js';
 
 /**
  * A stand-in identity provider that behaves like the External ID endpoints the portal uses:
@@ -196,5 +197,35 @@ describe('step-up', () => {
     const res = await agent.post('/auth/logout').set('x-csrf-token', await csrfOf(agent)).send({}).expect(200);
     expect(res.body.redirect).toContain(idp.url + '/logout?post_logout_redirect_uri=');
     expect((await agent.get('/api/session')).body.authenticated).toBe(false);
+  });
+});
+
+describe('sign-in across two copies of the back end', () => {
+  it('completes on a different copy from the one that started it, and the session works on both', async () => {
+    idp.audience = 'portal-client';
+    const table = new FakeTable();
+    const env = { IDENTITY_MODE: 'entra', OIDC_AUTHORITY: idp.url + '/t/v2.0', OIDC_CLIENT_ID: 'portal-client', OIDC_CLIENT_SECRET: 's3cret', GRAPH_TENANT_ID: 't' };
+    const copy = () => {
+      const shared = new TableSharedState(table);
+      return build(env, { oidc: (cfg) => new Oidc(cfg, undefined, shared), backend: shared });
+    };
+    const a = copy();
+    const b = copy();
+
+    const begin = await request(a.app).get('/auth/login?return=/profile').expect(302);
+    const q = new URL(begin.headers.location).searchParams;
+    const binding = ([] as string[]).concat(begin.headers['set-cookie']).map((c) => c.split(';')[0]).join('; ');
+    idp.challenge = q.get('code_challenge')!;
+    idp.next = { nonce: q.get('nonce'), oid: AMELIA, name: 'Amelia Hart', email: 'amelia.hart@example.com', auth_time: Math.floor(Date.now() / 1000) };
+
+    const back = await request(b.app).get('/auth/callback').set('Cookie', binding).query({ code: 'good-code', state: q.get('state') }).expect(302);
+    expect(back.headers.location).toBe('/profile');
+    const sid = ([] as string[]).concat(back.headers['set-cookie']).map((c) => c.split(';')[0]).find((c) => c.startsWith('ihg_sid=') && c.length > 12)!;
+    expect((await request(a.app).get('/api/session').set('Cookie', sid)).body.authenticated).toBe(true);
+    expect((await request(b.app).get('/api/session').set('Cookie', sid)).body.authenticated).toBe(true);
+
+    // The same response cannot be replayed on either copy.
+    const replay = await request(a.app).get('/auth/callback').set('Cookie', binding).query({ code: 'good-code', state: q.get('state') }).expect(302);
+    expect(replay.headers.location).toContain('signin=signin_expired');
   });
 });

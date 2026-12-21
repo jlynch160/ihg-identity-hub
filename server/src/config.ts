@@ -56,6 +56,8 @@ export interface ContentConfig {
 
 export interface Config {
   production: boolean;
+  /** True when running as a hosted function (set by the Static Web Apps entry point). */
+  hosted: boolean;
   mode: 'demo' | 'entra';
   port: number;
   baseUrl: string;
@@ -126,6 +128,7 @@ export function loadConfig(env: Env = process.env): Config {
   const demo = mode === 'demo';
   const cfg: Config = {
     production,
+    hosted: flag(env.HUB_HOSTED, false),
     mode,
     port,
     baseUrl,

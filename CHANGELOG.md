@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.0 (2026-12-21)
+
+### Added
+- Shared sessions: with storage configured, sessions are kept in Table Storage (`IdentityHubSessions`), keyed by a hash of the session id, so more than one copy of the back end can run. Every change is written before the response is sent; if it cannot be stored the request fails with 503.
+- Shared sign-ins in progress: the OpenID Connect state, nonce and PKCE verifier are stored the same way and handed out once, so a sign-in started on one copy can finish on another and cannot be replayed.
+- Tenant mode on Static Web Apps: the function now starts in tenant mode when `HUB_MODE=entra`, an explicit https `PUBLIC_BASE_URL` and `STORAGE_CONNECTION_STRING` are set, and refuses to start otherwise.
+- 13 new tests (62 in total) covering two copies sharing one store.
+
+### Changed
+- When hosted as a function, the local development origin is no longer accepted by the cross-site check.
+- `scripts/build-swa.mjs` runs the page build through Node directly.
+- The GitHub workflow builds and tests pull requests without deploying. Azure preview environments are no longer created for pull requests; deployment happens only on a push to `main`.
+
+### Behaviour to be aware of
+- Setting storage on an existing deployment moves its sessions to the table. Customers signed in at that moment are asked to sign in again once.
+- No Azure resources were changed by this version. Nothing here has been run against a real tenant or real Table Storage.
+
 ## 1.0.1 (2026-12-21)
 
 ### Fixed
