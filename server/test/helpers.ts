@@ -5,18 +5,19 @@ import { loadConfig, type Config } from '../src/config.js';
 import { DEMO_PEOPLE, MockDirectory } from '../src/directory/mock.js';
 import type { Oidc } from '../src/oidc.js';
 import { DemoMailer, SimulatedLifecycle } from '../src/services.js';
-import { SessionStore } from '../src/session.js';
+import { SessionStore, type SessionBackend } from '../src/session.js';
 import { MemoryStore } from '../src/store/index.js';
+import type { TableLike } from '../src/store/shared.js';
 
 export const [AMELIA, ROHAN, CLAIRE, SAMUEL, NOOR] = DEMO_PEOPLE.map((p) => p.oid);
 
-export function build(env: Record<string, string> = {}, extra: { oidc?: (cfg: Config) => Oidc; limits?: Deps['limits'] } = {}) {
+export function build(env: Record<string, string> = {}, extra: { oidc?: (cfg: Config) => Oidc; limits?: Deps['limits']; backend?: SessionBackend } = {}) {
   const cfg = loadConfig({ IDENTITY_MODE: 'demo', ...env });
   const store = new MemoryStore();
   const directory = new MockDirectory();
   const lifecycle = new SimulatedLifecycle();
   const mailer = new DemoMailer();
-  const sessions = new SessionStore(cfg.sessionIdleSeconds, cfg.sessionMaxSeconds);
+  const sessions = new SessionStore(cfg.sessionIdleSeconds, cfg.sessionMaxSeconds, extra.backend);
   const errors: string[] = [];
   const deps: Deps = {
     cfg,
@@ -60,3 +61,33 @@ export async function signIn(b: Built, oid: string) {
 }
 
 export const ops = (b: Built, oid: string) => b.store.all().filter((e) => e.userObjectId === oid).map((e) => `${e.operation}:${e.outcome}`);
+
+/** An in-memory table that behaves like Azure Table Storage for the calls the shared store makes. */
+export class FakeTable implements TableLike {
+  rows = new Map<string, Record<string, unknown>>();
+  failWrites = false;
+  private missing() {
+    return Object.assign(new Error('not found'), { statusCode: 404 });
+  }
+  async createTable() {}
+  async upsertEntity(e: Record<string, unknown>) {
+    if (this.failWrites) throw new Error('storage is down');
+    this.rows.set(`${e.partitionKey}|${e.rowKey}`, { ...e });
+  }
+  async getEntity(pk: string, rk: string) {
+    const row = this.rows.get(`${pk}|${rk}`);
+    if (!row) throw this.missing();
+    return { ...row };
+  }
+  async deleteEntity(pk: string, rk: string) {
+    if (!this.rows.delete(`${pk}|${rk}`)) throw this.missing();
+  }
+  // Returns every row on purpose: the store must not rely on the filter alone.
+  async *listEntities() {
+    for (const row of [...this.rows.values()]) yield { ...row };
+  }
+  dump() {
+    return JSON.stringify([...this.rows.entries()]);
+  }
+}
+

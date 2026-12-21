@@ -118,9 +118,39 @@ export function createApp(deps: Deps) {
     L(res).cid = randomUUID();
     res.setHeader('x-correlation-id', L(res).cid);
     const cookies = cookie.parse(req.headers.cookie || '');
-    L(res).session = sessions.get(cookies[sidName]);
     (req as Request & { tx?: string }).tx = cookies[txName];
-    next();
+    const id = cookies[sidName];
+    if (!sessions.shared || !(req.path.startsWith('/api/') || req.path.startsWith('/auth/'))) {
+      L(res).session = sessions.get(id);
+      return next();
+    }
+
+    // Shared sessions: read this request's session from the shared store first, and write every
+    // change back before the response leaves, so another copy of the back end can serve the next request.
+    const end = res.end.bind(res) as (...args: unknown[]) => Response;
+    res.end = ((...args: unknown[]) => {
+      sessions.flush(L(res).session).then(
+        () => end(...args),
+        (e) => {
+          // The change could not be stored, so the browser must not be told it worked.
+          deps.onError?.(e, 'session.flush');
+          if (res.headersSent) return end(...args);
+          const body = JSON.stringify({ error: 'unavailable', message: 'We could not complete that just now. Please try again.', correlationId: L(res).cid });
+          res.statusCode = 503;
+          res.removeHeader('Set-Cookie');
+          res.removeHeader('Location');
+          res.removeHeader('ETag');
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.setHeader('Content-Length', Buffer.byteLength(body));
+          end(body);
+        },
+      );
+      return res;
+    }) as Response['end'];
+    sessions.hydrate(id).then(() => {
+      L(res).session = sessions.get(id);
+      next();
+    }, next);
   });
 
   const setCookie = (res: Response, name: string, value: string, maxAge?: number) =>
@@ -157,7 +187,7 @@ export function createApp(deps: Deps) {
   const generalLimit = limiter(limits.general, 5);
   const sensitiveLimit = limiter(limits.sensitive, 10);
 
-  const allowedOrigins = new Set([cfg.baseUrl, ...(cfg.production ? [] : ['http://localhost:5198'])]);
+  const allowedOrigins = new Set([cfg.baseUrl, ...(cfg.production || cfg.hosted ? [] : ['http://localhost:5198'])]);
 
   /** Cross-site request forgery: state-changing calls need the session's token and, when sent, a matching Origin. */
   const csrf: RequestHandler = (req, res, next) => {

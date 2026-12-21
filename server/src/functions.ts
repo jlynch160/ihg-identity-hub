@@ -5,8 +5,9 @@
  * every /api call and hands it to the same Express application the standalone server runs. Sign-in
  * routes are reached as /api/auth/... and passed on as /auth/...
  *
- * Sessions and the demonstration data live in the memory of one function instance. A restart or a
- * second instance signs people out. Use a shared session store before relying on this for real customers.
+ * Azure runs several copies of this function. In tenant mode, sessions and sign-ins in progress are
+ * kept in Table Storage (see store/shared.ts), which start() insists on. In demonstration mode the
+ * sample data can be shared through one blob (see snapshotFor).
  */
 import type { AddressInfo } from 'node:net';
 import { app as functions, type Cookie, type HttpRequest, type HttpResponseInit } from '@azure/functions';
@@ -28,7 +29,7 @@ const onError = (e: unknown, where: string) => {
  * Azure may run several copies of this function, each with its own memory. In demonstration mode,
  * when HUB_STATE_CONNECTION is set, the sessions and the sample data are kept in one blob that every
  * copy reads before a request and writes after a change. It holds invented people only.
- * It is not used in tenant mode, where sessions need a proper shared store.
+ * It is not used in tenant mode, which uses Table Storage instead.
  */
 interface Snapshot {
   pull(): Promise<void>;
@@ -111,11 +112,23 @@ function start(req: HttpRequest): Promise<Running> {
   listening ??= (async () => {
     // Sensible defaults for this hosting, so a new Static Web App works before any setting is added.
     // The public address comes from the header Static Web Apps adds to every request it passes on.
+    const explicitAddress = !!process.env.PUBLIC_BASE_URL;
     const seen = req.headers.get('x-ms-original-url') || req.url;
     process.env.PUBLIC_BASE_URL ||= 'https://' + new URL(seen).host;
     process.env.AUTH_PUBLIC_PATH ||= '/api/auth';
     process.env.TRUST_PROXY ||= 'true';
-    const deps = await buildDeps(loadConfig(), onError);
+    process.env.HUB_HOSTED = 'true';
+    const cfg = loadConfig();
+    if (cfg.mode === 'entra') {
+      // Azure runs several copies of this function. Real customers need sessions every copy can see.
+      const problems: string[] = [];
+      if (!explicitAddress) problems.push('PUBLIC_BASE_URL is required in tenant mode. The address is part of the sign-in redirect and the cross-site check, so it is not taken from the request.');
+      if (!cfg.secureCookies) problems.push('PUBLIC_BASE_URL must be https.');
+      if (!cfg.storage.connectionString && !cfg.storage.endpoint) problems.push('STORAGE_CONNECTION_STRING is required: tenant mode on Static Web Apps keeps sessions, sign-ins in progress, activity and deletion requests in Table Storage.');
+      if (cfg.credentialMode === 'federated') problems.push('CREDENTIAL_MODE=federated needs a managed identity, which the built-in Static Web Apps function does not have. Use CREDENTIAL_MODE=secret here, or host the back end on App Service.');
+      if (problems.length) throw new Error('Configuration problems:\n - ' + problems.join('\n - '));
+    }
+    const deps = await buildDeps(cfg, onError);
     const snapshot = await snapshotFor(deps);
     const server = createApp(deps);
     if (!snapshot) setInterval(() => deps.sessions.sweep(), 60000).unref();

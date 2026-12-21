@@ -35,6 +35,26 @@ export interface Identity {
   acrs: string[];
 }
 
+/** Where sign-in attempts in progress are kept. `take` must hand each one out at most once. */
+export interface TransactionStore {
+  put(tx: Transaction): Promise<void>;
+  take(state: string): Promise<Transaction | undefined>;
+}
+
+/** Keeps sign-in attempts in this process. Suits one instance only. */
+export class MemoryTransactions implements TransactionStore {
+  private items = new Map<string, Transaction>();
+  async put(tx: Transaction) {
+    for (const [k, t] of this.items) if (t.expires < now()) this.items.delete(k);
+    this.items.set(tx.state, tx);
+  }
+  async take(state: string) {
+    const tx = this.items.get(state);
+    if (tx) this.items.delete(state);
+    return tx;
+  }
+}
+
 export function safeReturnTo(v: unknown): string {
   const s = typeof v === 'string' ? v : '';
   return /^\/(?![/\\])[\w\-./?=&%#]*$/.test(s) ? s : '/';
@@ -47,11 +67,11 @@ export function safeReturnTo(v: unknown): string {
 export class Oidc {
   private meta?: Metadata;
   private jwks?: ReturnType<typeof createRemoteJWKSet>;
-  private transactions = new Map<string, Transaction>();
 
   constructor(
     private cfg: Config,
     private assertion?: () => Promise<string>,
+    private transactions: TransactionStore = new MemoryTransactions(),
   ) {}
 
   private get redirectUri() {
@@ -73,8 +93,6 @@ export class Oidc {
 
   async begin(purpose: Purpose, returnTo: string, opts: { oid?: string; sessionId?: string; loginHint?: string } = {}) {
     const m = await this.metadata();
-    for (const [k, t] of this.transactions) if (t.expires < now()) this.transactions.delete(k);
-
     const tx: Transaction = {
       state: token(),
       nonce: token(),
@@ -86,7 +104,7 @@ export class Oidc {
       sessionId: opts.sessionId,
       expires: now() + 600,
     };
-    this.transactions.set(tx.state, tx);
+    await this.transactions.put(tx);
 
     const q = new URLSearchParams({
       client_id: this.cfg.oidc.clientId,
@@ -114,8 +132,7 @@ export class Oidc {
 
   async complete(query: Record<string, unknown>, binding: string | undefined): Promise<{ tx: Transaction; identity: Identity }> {
     const state = typeof query.state === 'string' ? query.state : '';
-    const tx = this.transactions.get(state);
-    if (tx) this.transactions.delete(state);
+    const tx = state ? await this.transactions.take(state) : undefined;
     if (!tx || tx.expires < now() || !binding || binding !== tx.binding) {
       throw new HttpError(400, 'signin_expired', 'That sign-in attempt has expired. Please try again.');
     }

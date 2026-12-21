@@ -3,7 +3,7 @@ import { build } from 'esbuild';
 import { execSync } from 'node:child_process';
 import { cpSync, rmSync } from 'node:fs';
 
-execSync('npx vite build', { stdio: 'inherit', env: { ...process.env, VITE_AUTH_BASE: '/api/auth' } });
+execSync('node node_modules/vite/bin/vite.js build', { stdio: 'inherit', env: { ...process.env, VITE_AUTH_BASE: '/api/auth' } });
 rmSync('swa/site', { recursive: true, force: true });
 cpSync('web/dist', 'swa/site', { recursive: true });
 cpSync('swa/staticwebapp.config.json', 'swa/site/staticwebapp.config.json');

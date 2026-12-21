@@ -6,7 +6,7 @@ A customer account portal for IHG Identity Transformation POC requirement **2.42
 
 ## Status in one paragraph
 
-The whole application runs today in **demonstration mode** with five sample customers and a stand-in directory, and all 49 automated back-end tests and 22 browser checks pass. The **Entra External ID and Microsoft Graph code is written but has never been run against a real tenant.** Sign-in and step-up were tested against a stand-in identity provider that follows the same protocol; the Graph calls were not exercised at all. Azure Table Storage, Log Analytics ingestion, Communication Services email and the lifecycle webhook are also written and untested. Nothing is deployed.
+The whole application runs today in **demonstration mode** with five sample customers and a stand-in directory, and all 62 automated back-end tests pass, and 22 browser checks passed on version 1.0. The **Entra External ID and Microsoft Graph code is written but has never been run against a real tenant.** Sign-in and step-up were tested against a stand-in identity provider that follows the same protocol; the Graph calls were not exercised at all. Azure Table Storage, Log Analytics ingestion, Communication Services email and the lifecycle webhook are also written and untested, as is the shared session store against real Table Storage (it is tested against an in-memory table). A demonstration-mode copy is hosted on Azure Static Web Apps; tenant mode is not deployed anywhere.
 
 ## Try it
 
@@ -112,7 +112,7 @@ npm run probe -- <customer-object-id>
 
 ## Connecting a real tenant (not yet done)
 
-1. In the external tenant, register a web application. Redirect URI: `<PUBLIC_BASE_URL>/auth/callback`. Front-channel sign-out URL: `<PUBLIC_BASE_URL>/`.
+1. In the external tenant, register a web application. Redirect URI: `<PUBLIC_BASE_URL>/auth/callback` (on Static Web Apps: `<PUBLIC_BASE_URL>/api/auth/callback`). Front-channel sign-out URL: `<PUBLIC_BASE_URL>/`.
 2. Add the `auth_time` optional claim to the ID token. Without it a normal sign-in counts as "not fresh" and the customer is asked to confirm before the first sensitive change.
 3. Grant Microsoft Graph **application** permissions and admin consent. Expected minimum:
    - `User.ReadWrite.All`: read the profile, write allowed attributes, change the sign-in email, revoke sessions
@@ -136,7 +136,14 @@ npm run probe -- <customer-object-id>
 5. Set `LIFECYCLE_WEBHOOK_URL` and `LIFECYCLE_WEBHOOK_SECRET`. Without them, account deletion is refused.
 6. Set the Communication Services email settings for codes and notices.
 
-Sessions are held in process memory. **Run a single instance**, or replace `SessionStore` with a shared store before scaling out. The rate limiter has the same limit.
+### Running more than one copy
+
+When `STORAGE_TABLES_ENDPOINT` or `STORAGE_CONNECTION_STRING` is set, sessions and sign-ins in progress are kept in the table `IdentityHubSessions`, so any copy of the back end can serve any request (`server/src/store/shared.ts`). Without storage they stay in process memory, which suits one instance only.
+
+- Rows are keyed by the SHA-256 hash of the session id. The id itself is never written, so reading the table does not give anyone a usable session cookie.
+- The table does hold each session's CSRF token and, for up to ten minutes, the PKCE verifier of a sign-in in progress. Restrict access to the storage account to the back end.
+- If a session change cannot be stored, the request fails with 503 instead of reporting success.
+- The rate limiter still counts per copy. With N copies a caller gets up to N times the limit. A shared rate-limit store is not built.
 
 ## Audit event
 
@@ -182,7 +189,7 @@ If Log Analytics cannot be reached, events wait in memory and are retried every 
 ## Checks
 
 ```
-npm test            49 back-end tests
+npm test            62 back-end tests
 npm run typecheck   server and web
 ```
 
@@ -213,4 +220,25 @@ The demonstration is hosted as a Static Web App: the pages are static files and 
 - A Static Web App only sends `/api/*` to its function, so the sign-in routes are served as `/api/auth/*` there (`AUTH_PUBLIC_PATH=/api/auth` on the server, `VITE_AUTH_BASE=/api/auth` in the page build).
 - App settings in use: `PUBLIC_BASE_URL`, `TRUST_PROXY`, `AUTH_PUBLIC_PATH`, `HUB_STATE_CONNECTION`. Static Web Apps refuses the setting name `IDENTITY_MODE`; use `HUB_MODE` there instead.
 - Azure can run several copies of the function, each with its own memory. In demonstration mode the sessions and sample data are kept in one blob (`hub-demo-state/state.json`) that every copy reads and writes. Delete that blob to reset the demonstration to its starting data.
-- That blob is for invented sample people only. Tenant mode on this hosting needs a proper shared session store first; it has not been built.
+- That blob is for invented sample people only. It is never used in tenant mode.
+
+### Tenant mode on a Static Web App (code complete, not yet run in Azure)
+
+The function refuses to start in tenant mode unless these are set as environment variables on the Static Web App:
+
+| Setting | Value |
+| --- | --- |
+| `HUB_MODE` | `entra` (the name `IDENTITY_MODE` is refused by Static Web Apps) |
+| `PUBLIC_BASE_URL` | The site address, https. Not taken from the request in tenant mode |
+| `OIDC_AUTHORITY`, `OIDC_CLIENT_ID`, `OIDC_CLIENT_SECRET`, `GRAPH_TENANT_ID` | As in "Connecting a real tenant" |
+| `CREDENTIAL_MODE` | `secret`. The built-in function has no managed identity, so `federated` is refused here |
+| `STORAGE_CONNECTION_STRING` | A storage account for sessions, sign-ins in progress, activity and deletion requests |
+| `LIFECYCLE_WEBHOOK_URL`, `LIFECYCLE_WEBHOOK_SECRET` | The approved lifecycle workflow. Without them deletion is refused |
+
+Optional, as on App Service: the step-up, attribute, feature, audit and email settings in `.env.example`.
+
+Limits of this hosting to weigh before using it for real customers:
+
+- Secrets (client secret, storage connection string) are app settings, because there is no managed identity. App Service with `CREDENTIAL_MODE=federated` and `STORAGE_TABLES_ENDPOINT` avoids both.
+- Whether Static Web Apps accepts every setting name above has not been checked. It refused `IDENTITY_MODE`.
+- Rate limits count per copy of the function.
