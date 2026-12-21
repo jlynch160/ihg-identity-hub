@@ -11,6 +11,7 @@
 ### Changed
 - When hosted as a function, the local development origin is no longer accepted by the cross-site check.
 - `scripts/build-swa.mjs` runs the page build through Node directly.
+- The GitHub workflow builds and tests pull requests without deploying. Azure preview environments are no longer created for pull requests; deployment happens only on a push to `main`.
 
 ### Behaviour to be aware of
 - Setting storage on an existing deployment moves its sessions to the table. Customers signed in at that moment are asked to sign in again once.
