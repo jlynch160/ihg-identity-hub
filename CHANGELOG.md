@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1 (2026-12-21)
+
+### Fixed
+- GitHub deployment: the workflow Azure generated failed because the Azure build does not produce the `swa/site` folder. The workflow now installs, type checks, tests and builds the Static Web Apps layout itself, then uploads it without a second build.
+- A newly created Static Web App now works without app settings: the function takes its public address from the request, and defaults the sign-in path and proxy setting for this hosting.
+
 ## 1.0.0 (2026-12-20)
 
 First version of the IHG Identity Hub, a customer self-service portal for POC Task 2.42 (Self-Service Profile and Credential Management).

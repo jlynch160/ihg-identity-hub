@@ -107,8 +107,14 @@ interface Running {
 }
 
 let listening: Promise<Running> | undefined;
-function start(): Promise<Running> {
+function start(req: HttpRequest): Promise<Running> {
   listening ??= (async () => {
+    // Sensible defaults for this hosting, so a new Static Web App works before any setting is added.
+    // The public address comes from the header Static Web Apps adds to every request it passes on.
+    const seen = req.headers.get('x-ms-original-url') || req.url;
+    process.env.PUBLIC_BASE_URL ||= 'https://' + new URL(seen).host;
+    process.env.AUTH_PUBLIC_PATH ||= '/api/auth';
+    process.env.TRUST_PROXY ||= 'true';
     const deps = await buildDeps(loadConfig(), onError);
     const snapshot = await snapshotFor(deps);
     const server = createApp(deps);
@@ -152,7 +158,7 @@ function toCookie(line: string): Cookie {
 }
 
 async function handle(req: HttpRequest): Promise<HttpResponseInit> {
-  const { port, snapshot } = await start();
+  const { port, snapshot } = await start(req);
   if (!snapshot) return forward(req, port, await readBody(req));
   const body = await readBody(req);
   return inTurn(async () => {
