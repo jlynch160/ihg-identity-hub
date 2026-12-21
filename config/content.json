@@ -1,0 +1,30 @@
+{
+  "note": "Links, support contact, retention wording and FAQ. All of this is placeholder content to be confirmed by IHG privacy and support owners.",
+  "support": {
+    "label": "IHG Customer Care",
+    "url": "https://www.ihg.com/content/us/en/customer-care/main"
+  },
+  "privacyLinks": [
+    { "label": "IHG Privacy Statement", "url": "https://www.ihg.com/content/us/en/customer-care/privacy_statement" },
+    { "label": "Cookie Statement", "url": "https://www.ihg.com/content/us/en/customer-care/cookie-statement" },
+    { "label": "Terms of Use", "url": "https://www.ihg.com/content/us/en/customer-care/tc-main" }
+  ],
+  "retention": {
+    "days": 30,
+    "confirmed": false,
+    "summary": "Your account is not removed straight away. A deletion request starts a waiting period, after which the account is removed under IHG's retention rules.",
+    "points": [
+      "You can cancel the request at any time during the waiting period by signing in again.",
+      "Some records are kept after the account is removed where the law or a contract requires it, for example stay and payment records.",
+      "Deleting this account does not cancel future reservations. Please cancel or complete those separately."
+    ]
+  },
+  "faq": [
+    { "q": "Why am I asked to sign in again before some changes?", "a": "Changes to your password, passkeys, recovery details, email address or a request to delete your account need a sign-in from the last 15 minutes. This protects you if someone else gets hold of an open session." },
+    { "q": "Which details can I change myself?", "a": "Your name, preferred language and contact details. Details such as your persona, organisation, sponsor and roles are managed by IHG or your organisation and are shown for information only." },
+    { "q": "How do I change my password?", "a": "Open Security and Password and choose Change password. You are taken to the IHG sign-in page, where you confirm your identity and set a new password." },
+    { "q": "What is a passkey?", "a": "A passkey lets you sign in with your fingerprint, face or device PIN instead of a password. It stays on your device and cannot be reused on a fake website." },
+    { "q": "What happens when I ask to delete my account?", "a": "We record the request, sign you out everywhere and start a waiting period. You can cancel during that period. After it ends the account is removed under IHG's retention rules." },
+    { "q": "Where can I see what has changed on my account?", "a": "Account Activity lists every change made through this portal, with the date, the action and whether it succeeded." }
+  ]
+}

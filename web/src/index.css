@@ -1,0 +1,84 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --page: 250 248 244;
+  --surface: 255 255 255;
+  --sunken: 244 240 233;
+  --ink: 16 28 48;
+  --muted: 86 96 114;
+  --line: 229 222 210;
+  --brand: 11 29 58;
+  --on-brand: 255 255 255;
+  --gold: 176 141 87;
+  --gold-text: 120 90 36;
+  --ok: 20 100 70;
+  --warn: 140 80 10;
+  --danger: 163 34 34;
+  color-scheme: light;
+}
+
+.dark {
+  --page: 8 16 30;
+  --surface: 15 26 46;
+  --sunken: 21 35 60;
+  --ink: 238 234 226;
+  --muted: 163 173 191;
+  --line: 40 56 86;
+  --brand: 228 216 192;
+  --on-brand: 11 29 58;
+  --gold: 208 178 122;
+  --gold-text: 218 192 142;
+  --ok: 112 208 162;
+  --warn: 236 184 104;
+  --danger: 247 138 138;
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-page font-sans text-ink antialiased;
+  }
+  h1,
+  h2 {
+    @apply font-display;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-gold ring-offset-2 ring-offset-page;
+  }
+  dialog {
+    @apply text-ink;
+  }
+  dialog::backdrop {
+    background: rgb(7 20 42 / 0.55);
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-surface shadow-card;
+  }
+  .input {
+    @apply block w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-[0.95rem] text-ink placeholder:text-muted/70 disabled:bg-sunken disabled:text-muted;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-ink;
+  }
+  .eyebrow {
+    @apply text-xs font-semibold uppercase tracking-[0.14em] text-gold-text;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

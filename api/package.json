@@ -1,0 +1,7 @@
+{
+  "name": "ihg-identity-hub-api",
+  "private": true,
+  "type": "module",
+  "main": "dist/fn/index.js",
+  "dependencies": { "@azure/functions": "^4.5.0" }
+}

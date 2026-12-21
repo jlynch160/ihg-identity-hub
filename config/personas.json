@@ -1,0 +1,35 @@
+{
+  "note": "Example personas only. This is not the confirmed IHG persona inventory. Add, remove or rename entries here; no code change is needed. 'match' lists the directory attribute values that map to each persona (case is ignored). The back end enforces 'permissions' on every request.",
+  "defaultPersona": "customer",
+  "unknownPersona": {
+    "label": "Unrecognised persona",
+    "description": "The persona value on this account is not in the portal configuration, so the account is limited to viewing.",
+    "permissions": ["profile.read", "security.read", "privacy.read", "activity.read"]
+  },
+  "personas": {
+    "customer": {
+      "label": "Customer",
+      "description": "An individual guest or loyalty member.",
+      "match": ["customer", "guest", "member"],
+      "permissions": ["profile.read", "profile.write", "security.read", "security.manage", "recovery.manage", "email.change", "privacy.read", "consent.manage", "activity.read", "account.delete"]
+    },
+    "partner": {
+      "label": "Partner",
+      "description": "A user from a partner organisation. Account removal goes through the partner's sponsor.",
+      "match": ["partner"],
+      "permissions": ["profile.read", "profile.write", "security.read", "security.manage", "recovery.manage", "email.change", "privacy.read", "consent.manage", "activity.read"]
+    },
+    "sponsor": {
+      "label": "Sponsor",
+      "description": "An IHG-side or partner-side sponsor accountable for other external users.",
+      "match": ["sponsor"],
+      "permissions": ["profile.read", "profile.write", "security.read", "security.manage", "recovery.manage", "privacy.read", "consent.manage", "activity.read"]
+    },
+    "orgAdmin": {
+      "label": "Organization Administrator",
+      "description": "Administers a partner organisation's users.",
+      "match": ["orgadmin", "organizationadministrator", "organisationadministrator", "organization administrator", "organisation administrator", "org admin"],
+      "permissions": ["profile.read", "profile.write", "security.read", "security.manage", "recovery.manage", "privacy.read", "consent.manage", "activity.read"]
+    }
+  }
+}

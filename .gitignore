@@ -1,0 +1,9 @@
+node_modules
+web/dist
+server/dist
+.env
+.env.local
+api/dist/
+api/config/
+api/node_modules/
+swa/site/

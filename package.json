@@ -1,0 +1,57 @@
+{
+  "name": "ihg-identity-hub",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "IHG Identity Hub: customer self-service profile and credential management (POC requirement 2.42).",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev:server": "tsx watch server/src/index.ts",
+    "dev:web": "vite",
+    "build": "npm run build:web && npm run build:server",
+    "build:web": "vite build",
+    "build:server": "tsc -p server/tsconfig.json",
+    "typecheck": "tsc -p server/tsconfig.json --noEmit && tsc -p web/tsconfig.json --noEmit",
+    "start": "node server/dist/index.js",
+    "test": "vitest run",
+    "probe": "tsx scripts/probe.ts"
+  },
+  "dependencies": {
+    "@azure/communication-email": "^1.0.0",
+    "@azure/data-tables": "^13.3.0",
+    "@azure/functions": "^4.17.1",
+    "@azure/identity": "^4.5.0",
+    "@azure/monitor-ingestion": "^1.1.0",
+    "@azure/storage-blob": "^12.34.0",
+    "@microsoft/microsoft-graph-client": "^3.0.7",
+    "applicationinsights": "^3.4.0",
+    "cookie": "^1.0.2",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "helmet": "^8.0.0",
+    "jose": "^5.9.6",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@fluentui/react-icons": "^2.0.270",
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@types/supertest": "^6.0.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.1",
+    "supertest": "^7.0.0",
+    "tailwindcss": "^3.4.17",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6",
+    "vitest": "^2.1.8"
+  }
+}
